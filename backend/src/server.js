@@ -13,7 +13,33 @@ const TOKEN_SECRET = process.env.TOKEN_SECRET || 'economical-aqi-secret-key-chan
 const SYNC_INTERVAL_MINUTES = Number(process.env.OPEN_METEO_SYNC_MINUTES || 15);
 
 let db;
+let dbInitPromise = null;
 let lastExternalSync = null;
+let lastSyncAttemptMs = 0;
+
+async function ensureDbReady() {
+  if (db) return db;
+  if (!dbInitPromise) {
+    dbInitPromise = initDatabase().then((instance) => {
+      db = instance;
+      return db;
+    });
+  }
+  return dbInitPromise;
+}
+
+async function maybeRefreshExternalAqi() {
+  if (SYNC_INTERVAL_MINUTES <= 0 || process.env.DISABLE_AUTO_SYNC === 'true') return;
+  const now = Date.now();
+  if (now - lastSyncAttemptMs < SYNC_INTERVAL_MINUTES * 60 * 1000) return;
+  lastSyncAttemptMs = now;
+  try {
+    const report = await syncAllNodesFromOpenMeteo(db);
+    lastExternalSync = report.synced_at;
+  } catch (err) {
+    console.warn(`[Open-Meteo Sync] Skipped (${err.message})`);
+  }
+}
 
 function createToken(payload) {
   const body = Buffer.from(JSON.stringify({ ...payload, iat: Date.now() })).toString('base64url');
@@ -56,6 +82,17 @@ function sendCsv(res, filename, csvText) {
 }
 
 function parseJsonBody(req) {
+  // Vercel serverless pre-parses JSON onto req.body before calling our handler
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      try {
+        return Promise.resolve(req.body.trim() ? JSON.parse(req.body) : {});
+      } catch {
+        return Promise.reject(new Error('Invalid JSON payload'));
+      }
+    }
+    return Promise.resolve(req.body || {});
+  }
   return new Promise((resolve, reject) => {
     let raw = '';
     req.on('data', (chunk) => {
@@ -652,8 +689,20 @@ async function handleRequest(req, res) {
   }
 }
 
+async function handleServerlessRequest(req, res) {
+  await ensureDbReady();
+  // Trigger a fresh Open-Meteo sync on first request or every SYNC_INTERVAL_MINUTES
+  if (
+    req.method === 'GET' &&
+    (req.url.startsWith('/api/nodes') || req.url.startsWith('/api/admin'))
+  ) {
+    await maybeRefreshExternalAqi();
+  }
+  return handleRequest(req, res);
+}
+
 async function start() {
-  db = await initDatabase();
+  await ensureDbReady();
 
   const server = http.createServer((req, res) => {
     handleRequest(req, res);
@@ -685,7 +734,15 @@ async function start() {
   }
 }
 
-start().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  start().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  handleServerlessRequest,
+  handleRequest,
+  ensureDbReady,
+};
