@@ -4,18 +4,19 @@ import 'package:intl/intl.dart';
 import '../../core/utils/aqi_helper.dart';
 import '../../models/dashboard_models.dart';
 import '../../state/aqi_controller.dart';
+import '../../widgets/aqi_charts.dart';
 import '../../widgets/atmospheric_background.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/node_selector_sheet.dart';
 
 class UserDashboardScreen extends StatelessWidget {
   final AqiController controller;
-  final VoidCallback onOpenAdminTab;
+  final VoidCallback onOpenAdmin;
 
   const UserDashboardScreen({
     super.key,
     required this.controller,
-    required this.onOpenAdminTab,
+    required this.onOpenAdmin,
   });
 
   @override
@@ -44,7 +45,7 @@ class UserDashboardScreen extends StatelessWidget {
             onRefresh: () => controller.refreshAll(),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
                 _buildTopBar(context, data),
                 _buildSourceBanner(context, latest.source),
@@ -487,8 +488,8 @@ class UserDashboardScreen extends StatelessWidget {
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 11),
               ),
-              onPressed: onOpenAdminTab,
-              child: const Text('More Analytics & Admin Graphs'),
+              onPressed: () => _openPastTrendSheet(context, data),
+              child: const Text('More'),
             ),
           ),
         ],
@@ -704,13 +705,159 @@ class UserDashboardScreen extends StatelessWidget {
     );
   }
 
+  void _openPastTrendSheet(BuildContext context, NodeDashboardData data) {
+    final points = data.hourly
+        .map(
+          (r) => NetworkTrendPoint(
+            hourBucket: r.recordedAt.toIso8601String(),
+            avgAqi: r.aqi,
+            avgPm25: r.pm25,
+            avgPm10: r.pm10,
+          ),
+        )
+        .toList();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFF151E2E),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '${data.node.name} — Past AQI & PM Trend',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '24-hour particulate and air quality history',
+              style: TextStyle(fontSize: 12.5, color: Colors.white.withOpacity(0.6)),
+            ),
+            const SizedBox(height: 16),
+            NetworkTrendLineChart(points: points),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _openSettingsDialog(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetCtx) => Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFF151E2E),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Settings',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 14),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              tileColor: Colors.white.withOpacity(0.06),
+              leading: const Icon(
+                Icons.cloud_done_outlined,
+                color: Color(0xFF38BDF8),
+              ),
+              title: const Text('Cloud Server Connection'),
+              subtitle: Text(
+                controller.repository.baseUrl,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.65)),
+              ),
+              trailing: const Icon(Icons.edit_outlined, size: 18),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _openServerUrlDialog(context);
+              },
+            ),
+            const SizedBox(height: 10),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              tileColor: Colors.white.withOpacity(0.06),
+              leading: const Icon(
+                Icons.admin_panel_settings_rounded,
+                color: Color(0xFF60A5FA),
+              ),
+              title: const Text('Admin Station Control'),
+              subtitle: Text(
+                controller.isAdminLoggedIn
+                    ? 'Signed in as ${controller.adminUsername ?? 'admin'}'
+                    : 'Nodes, sensor charts, past data & vehicle logs',
+                style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.65)),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                onOpenAdmin();
+              },
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'EcoAQI Monitoring Station · ${controller.repository.backendLabel}',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: Colors.white.withOpacity(0.48),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openServerUrlDialog(BuildContext context) {
     final urlCtrl = TextEditingController(text: controller.repository.baseUrl);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF151E2E),
-        title: const Text('Cloud / SQLite Server Settings'),
+        title: const Text('Cloud Server URL'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -724,12 +871,12 @@ class UserDashboardScreen extends StatelessWidget {
               controller: urlCtrl,
               decoration: const InputDecoration(
                 labelText: 'Backend API Base URL',
-                hintText: 'http://192.168.1.100:4000',
+                hintText: 'https://economical-aqi-station.vercel.app',
               ),
             ),
             const SizedBox(height: 10),
             Text(
-              'Tip: Use http://10.0.2.2:4000 on Android Emulator, or your PC LAN IP (e.g. http://192.168.1.x:4000) on a physical phone.',
+              'Default cloud server is pre-configured. You can switch to a local IP (e.g. http://192.168.1.x:4000) for offline lab testing.',
               style: TextStyle(
                 fontSize: 11.5,
                 color: Colors.white.withOpacity(0.65),

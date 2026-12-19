@@ -43,6 +43,14 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: const Text(
+          'Admin Access',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
