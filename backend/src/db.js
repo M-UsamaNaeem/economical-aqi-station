@@ -120,7 +120,7 @@ async function initDatabase({ reset = false } = {}) {
 
   const isPg = db.engine === 'postgres';
   const autoId = isPg ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
-  const defaultCreated = isPg ? 'CURRENT_TIMESTAMP' : "(datetime('now'))";
+  const defaultCreated = isPg ? '(CURRENT_TIMESTAMP::TEXT)' : "(datetime('now'))";
 
   await db.exec(`
     CREATE TABLE IF NOT EXISTS nodes (
@@ -201,7 +201,7 @@ async function seedIfEmpty(db) {
   const adminRow = await db.get('SELECT COUNT(*) AS count FROM admin_users');
   if (Number(adminRow?.count || 0) === 0) {
     await db.run(
-      'INSERT INTO admin_users (username, password_hash, full_name, role) VALUES (?, ?, ?, ?)',
+      'INSERT INTO admin_users (username, password_hash, full_name, role) VALUES (?, ?, ?, ?) ON CONFLICT (username) DO NOTHING',
       ['admin', hashPassword('admin123'), 'Station Administrator', 'admin']
     );
   }
@@ -279,18 +279,28 @@ async function seedIfEmpty(db) {
     },
   ];
 
+  // Batch insert all 5 nodes in 1 query
+  const nodePlaceholders = seedNodes.map(() => '(?, ?, ?, ?, ?, ?, ?, 1)').join(', ');
+  const nodeParams = [];
+  for (const n of seedNodes) {
+    nodeParams.push(n.id, n.name, n.city, n.zone_type, n.latitude, n.longitude, n.api_key);
+  }
+  await db.run(
+    `INSERT INTO nodes (id, name, city, zone_type, latitude, longitude, api_key, is_active)
+     VALUES ${nodePlaceholders}
+     ON CONFLICT (id) DO NOTHING`,
+    nodeParams
+  );
+
+  // Batch insert baseline readings in 1 fast query (super fast on serverless PostgreSQL)
   const now = Date.now();
+  const readingPlaceholders = [];
+  const readingParams = [];
 
   for (const node of seedNodes) {
-    await db.run(
-      `INSERT INTO nodes (id, name, city, zone_type, latitude, longitude, api_key, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-      [node.id, node.name, node.city, node.zone_type, node.latitude, node.longitude, node.api_key]
-    );
-
-    // Seed baseline readings so charts & history work immediately even offline
     for (let hoursAgo = 168; hoursAgo >= 0; hoursAgo--) {
-      if (hoursAgo > 24 && hoursAgo % 6 !== 0) continue;
+      if (hoursAgo > 24 && hoursAgo % 12 !== 0) continue;
+      if (hoursAgo <= 24 && hoursAgo > 0 && hoursAgo % 2 !== 0) continue;
 
       const ts = new Date(now - hoursAgo * 3600 * 1000);
       const hour = ts.getHours();
@@ -313,13 +323,30 @@ async function seedIfEmpty(db) {
       const vocIndex = Number((95 + pm25 * 0.85).toFixed(0));
       const { aqi, category } = calculateAqi(pm25, pm10);
 
-      await db.run(
-        `INSERT INTO sensor_readings
-          (node_id, aqi, category, pm25, pm10, temperature, humidity, co_ppm, no2_ppb, voc_index, source, recorded_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?)`,
-        [node.id, aqi, category, pm25, pm10, temperature, humidity, coPpm, no2Ppb, vocIndex, ts.toISOString()]
+      readingPlaceholders.push("(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?)");
+      readingParams.push(
+        node.id,
+        aqi,
+        category,
+        pm25,
+        pm10,
+        temperature,
+        humidity,
+        coPpm,
+        no2Ppb,
+        vocIndex,
+        ts.toISOString()
       );
     }
+  }
+
+  if (readingPlaceholders.length > 0) {
+    await db.run(
+      `INSERT INTO sensor_readings
+        (node_id, aqi, category, pm25, pm10, temperature, humidity, co_ppm, no2_ppb, voc_index, source, recorded_at)
+       VALUES ${readingPlaceholders.join(', ')}`,
+      readingParams
+    );
   }
 
   const seedVehicles = [
@@ -337,17 +364,21 @@ async function seedIfEmpty(db) {
     ['NODE-LHR-05', 'LEH-2201', 'Motorcycle', 2.8, 52.0, 18.0, 'Normal emission'],
   ];
 
-  for (let idx = 0; idx < seedVehicles.length; idx++) {
-    const [nodeId, plate, vType, co, pm25, opacity, notes] = seedVehicles[idx];
+  const vehPlaceholders = seedVehicles.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+  const vehParams = [];
+  seedVehicles.forEach((v, idx) => {
+    const [nodeId, plate, vType, co, pm25, opacity, notes] = v;
     const status = classifyVehicleEmission(co, pm25, opacity);
     const ts = new Date(now - (idx * 2.5 + 0.5) * 3600 * 1000).toISOString();
-    await db.run(
-      `INSERT INTO vehicle_emissions
-        (node_id, vehicle_number, vehicle_type, co_ppm, pm25_spike, smoke_opacity, status, notes, recorded_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [nodeId, plate, vType, co, pm25, opacity, status, notes, ts]
-    );
-  }
+    vehParams.push(nodeId, plate, vType, co, pm25, opacity, status, notes, ts);
+  });
+
+  await db.run(
+    `INSERT INTO vehicle_emissions
+      (node_id, vehicle_number, vehicle_type, co_ppm, pm25_spike, smoke_opacity, status, notes, recorded_at)
+     VALUES ${vehPlaceholders}`,
+    vehParams
+  );
 }
 
 if (require.main === module) {
