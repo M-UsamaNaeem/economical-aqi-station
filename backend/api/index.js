@@ -5,7 +5,8 @@ module.exports = async function handler(req, res) {
     // Restore original URL path when Vercel rewrites "/(.*)" -> "/api/index.js?__route=/$1"
     if (req.url && req.url.includes('__route=')) {
       const parsed = new URL(req.url, 'http://localhost');
-      const route = parsed.searchParams.get('__route') || '/';
+      let route = parsed.searchParams.get('__route') || '/';
+      if (!route.startsWith('/')) route = `/${route}`;
       parsed.searchParams.delete('__route');
       const qs = parsed.searchParams.toString();
       req.url = qs ? `${route}?${qs}` : route;
