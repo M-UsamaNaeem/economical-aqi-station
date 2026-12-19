@@ -2,6 +2,15 @@
 
 module.exports = async function handler(req, res) {
   try {
+    // Restore original URL path when Vercel rewrites "/(.*)" -> "/api/index.js?__route=/$1"
+    if (req.url && req.url.includes('__route=')) {
+      const parsed = new URL(req.url, 'http://localhost');
+      const route = parsed.searchParams.get('__route') || '/';
+      parsed.searchParams.delete('__route');
+      const qs = parsed.searchParams.toString();
+      req.url = qs ? `${route}?${qs}` : route;
+    }
+
     const serverHandler = require('../src/server');
     return await serverHandler(req, res);
   } catch (err) {
