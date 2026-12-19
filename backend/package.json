@@ -1,0 +1,17 @@
+{
+  "name": "economical-aqi-backend",
+  "version": "2.0.0",
+  "description": "Economical AQI Monitoring Station - Cloud Node.js API (PostgreSQL + SQLite fallback) with Open-Meteo Live AQI & ESP32 Ingestion",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "simulate": "node src/simulator.js",
+    "reset-db": "node src/db.js --reset"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

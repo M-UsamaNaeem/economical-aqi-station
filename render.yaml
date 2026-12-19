@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: economical-aqi-cloud-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: TOKEN_SECRET
+        generateValue: true
+      - key: OPEN_METEO_SYNC_MINUTES
+        value: 15
+      # Paste your free Neon or Supabase PostgreSQL connection string in Render Dashboard:
+      - key: DATABASE_URL
+        sync: false

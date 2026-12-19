@@ -1,0 +1,7 @@
+node_modules/
+backend/data/*.sqlite
+backend/data/*.sqlite-*
+.env
+*.apk
+flutter_app/build/
+flutter_app/.dart_tool/
