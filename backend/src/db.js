@@ -107,7 +107,13 @@ async function initDatabase({ reset = false } = {}) {
       `);
     }
   } else {
-    const { DatabaseSync } = require('node:sqlite');
+    if (process.env.VERCEL) {
+      throw new Error(
+        'DATABASE_URL environment variable is not set on Vercel. Add your Neon PostgreSQL connection string in Vercel Project Settings -> Environment Variables.'
+      );
+    }
+    const sqliteSpec = 'node:' + 'sqlite';
+    const { DatabaseSync } = require(sqliteSpec);
     fs.mkdirSync(DATA_DIR, { recursive: true });
     if (reset && fs.existsSync(DB_PATH)) {
       fs.unlinkSync(DB_PATH);

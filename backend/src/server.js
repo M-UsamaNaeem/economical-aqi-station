@@ -690,15 +690,22 @@ async function handleRequest(req, res) {
 }
 
 async function handleServerlessRequest(req, res) {
-  await ensureDbReady();
-  // Trigger a fresh Open-Meteo sync on first request or every SYNC_INTERVAL_MINUTES
-  if (
-    req.method === 'GET' &&
-    (req.url.startsWith('/api/nodes') || req.url.startsWith('/api/admin'))
-  ) {
-    await maybeRefreshExternalAqi();
+  try {
+    await ensureDbReady();
+    if (
+      req.method === 'GET' &&
+      (req.url.startsWith('/api/nodes') || req.url.startsWith('/api/admin'))
+    ) {
+      await maybeRefreshExternalAqi();
+    }
+    return await handleRequest(req, res);
+  } catch (err) {
+    console.error('Serverless error:', err);
+    return sendJson(res, 500, {
+      error: err?.message || 'Internal Server Error',
+      code: err?.code || null,
+    });
   }
-  return handleRequest(req, res);
 }
 
 async function start() {
@@ -741,8 +748,8 @@ if (require.main === module) {
   });
 }
 
-module.exports = {
-  handleServerlessRequest,
-  handleRequest,
-  ensureDbReady,
-};
+handleServerlessRequest.handleServerlessRequest = handleServerlessRequest;
+handleServerlessRequest.handleRequest = handleRequest;
+handleServerlessRequest.ensureDbReady = ensureDbReady;
+
+module.exports = handleServerlessRequest;
