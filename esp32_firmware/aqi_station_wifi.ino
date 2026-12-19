@@ -25,8 +25,8 @@
 const char* WIFI_SSID     = "YOUR_WIFI_SSID";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 
-// Replace with your deployed Render Cloud URL (HTTPS) or local PC IP (HTTP):
-const char* SERVER_URL    = "https://economical-aqi-cloud-api.onrender.com/api/ingest";
+// Live Production Cloud URL (Vercel + Neon PostgreSQL):
+const char* SERVER_URL    = "https://economical-aqi-station.vercel.app/api/ingest";
 
 // Pick one of the registered nodes from HARDWARE_API_GUIDE.md:
 const char* NODE_ID       = "NODE-LHR-01";

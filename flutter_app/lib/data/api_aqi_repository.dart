@@ -17,13 +17,12 @@ class ApiAqiRepository implements AqiRepository {
       : _baseUrl = initialBaseUrl ?? _defaultBaseUrl();
 
   static String _defaultBaseUrl() {
-    // 127.0.0.1:4000 works on physical Android phones via `adb reverse tcp:4000 tcp:4000`
-    // as well as Web/Desktop. Users can also set a LAN/Cloud URL in Settings.
-    return 'http://127.0.0.1:4000';
+    // Live production Cloud API (Vercel + Neon PostgreSQL + Open-Meteo + ESP32 ingestion)
+    return 'https://economical-aqi-station.vercel.app';
   }
 
   @override
-  String get backendLabel => 'SQLite REST API';
+  String get backendLabel => 'Cloud API (Vercel + Neon PostgreSQL)';
 
   @override
   String get baseUrl => _baseUrl;

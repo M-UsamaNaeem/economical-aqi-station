@@ -8,8 +8,8 @@ Share this file along with `aqi_station_wifi.ino` to the person building the ESP
 
 Send an HTTP/HTTPS `POST` request every **15–30 seconds** with JSON body:
 
-- **URL:** `https://<YOUR-RENDER-CLOUD-URL>/api/ingest`
-  *(For local Wi-Fi testing without cloud: `http://<LAPTOP-IP>:4000/api/ingest`)*
+- **URL:** `https://economical-aqi-station.vercel.app/api/ingest`
+  *(Live API info spec: `https://economical-aqi-station.vercel.app/api/hardware/info`)*
 - **Method:** `POST`
 - **Headers:**
   - `Content-Type: application/json`
@@ -72,7 +72,7 @@ Send an HTTP/HTTPS `POST` request every **15–30 seconds** with JSON body:
 
 If a roadside sensor/camera logs vehicle exhaust data directly:
 
-- **URL:** `POST https://<YOUR-RENDER-CLOUD-URL>/api/ingest/vehicle`
+- **URL:** `POST https://economical-aqi-station.vercel.app/api/ingest/vehicle`
 - **JSON Body:**
 ```json
 {
@@ -111,7 +111,7 @@ If a roadside sensor/camera logs vehicle exhaust data directly:
 Test the Cloud API directly from any PC using `curl`:
 
 ```bash
-curl -X POST https://<YOUR-RENDER-CLOUD-URL>/api/ingest \
+curl -X POST https://economical-aqi-station.vercel.app/api/ingest \
   -H "Content-Type: application/json" \
   -H "X-API-Key: esp32-key-gulberg-01" \
   -d "{\"node_id\":\"NODE-LHR-01\",\"pm25\":142.5,\"pm10\":210.0,\"temperature\":21.4,\"humidity\":62.0,\"co_ppm\":3.2}"
